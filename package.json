@@ -1,0 +1,19 @@
+{
+  "name": "axio-send",
+  "private": true,
+  "description": "End-to-end encrypted, self-destructing file transfer on Cloudflare Workers + R2",
+  "license": "MIT",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --local",
+    "test": "node test/sweep.test.mjs",
+    "tail": "wrangler tail"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SWEEP_TOKEN": {
+        "description": "Optional. Only enables the manual sweep endpoint (`curl \"...op=sweep&key=$SWEEP_TOKEN\"`). Leave empty and the endpoint stays closed while the Cron Trigger keeps expiring uploads. Generate one with `openssl rand -hex 32` if you want it."
+      }
+    }
+  }
+}

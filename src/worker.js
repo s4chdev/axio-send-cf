@@ -177,11 +177,10 @@ async function streamObject(env, key) {
   });
 }
 
-async function opSweep(env, url) {
-  const key = url.searchParams.get('key') || '';
-  if (!env.SWEEP_TOKEN || !safeEqual(key.trim(), String(env.SWEEP_TOKEN).trim())) {
-    return jsonErr(403, 'bad token');
-  }
+// The actual sweep. No auth in here on purpose: the Cron Trigger calls it directly
+// and must work even when SWEEP_TOKEN was never configured, otherwise uploads would
+// silently never expire.
+async function sweepExpired(env) {
   const now = Math.floor(Date.now() / 1000);
   const byId = new Map();
   let cursor;
@@ -214,7 +213,18 @@ async function opSweep(env, url) {
       removed++;
     }
   }
-  return jsonOK({ removed });
+  return removed;
+}
+
+// Manual sweep over HTTP. Optional: when SWEEP_TOKEN is unset the endpoint is
+// closed rather than open, so a one-click deploy exposes no unauthenticated
+// deletion surface while the cron keeps working.
+async function opSweep(env, url) {
+  const configured = env.SWEEP_TOKEN && String(env.SWEEP_TOKEN).trim().length > 0;
+  if (!configured) return jsonErr(403, 'sweep endpoint disabled: set SWEEP_TOKEN');
+  const key = (url.searchParams.get('key') || '').trim();
+  if (!safeEqual(key, String(env.SWEEP_TOKEN).trim())) return jsonErr(403, 'bad token');
+  return jsonOK({ removed: await sweepExpired(env) });
 }
 
 // -------------------------------------------------------------- routing
@@ -305,7 +315,7 @@ export default {
   // Cron Trigger: R2 has no server-side TTL here, so the sweep is what makes
   // uploads actually self-destruct.
   async scheduled(event, env, ctx) {
-    const url = new URL('https://internal/api/send?op=sweep&key=' + encodeURIComponent(env.SWEEP_TOKEN || ''));
-    ctx.waitUntil(opSweep(env, url));
+    // Expiry is the one thing that must never depend on configuration.
+    ctx.waitUntil(sweepExpired(env));
   },
 };

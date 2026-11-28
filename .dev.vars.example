@@ -1,0 +1,10 @@
+# Secrets for axio send. Copy to .dev.vars for local work, and set the same name as
+# a Worker secret for deploy:
+#
+#   npx wrangler secret put SWEEP_TOKEN
+#
+# SWEEP_TOKEN is OPTIONAL. It only exposes the manual sweep endpoint:
+#   curl "https://<host>/api/send?op=sweep&key=$SWEEP_TOKEN"
+# Leave it unset and that endpoint returns 403; the Cron Trigger still expires
+# uploads on its own, so the app is fully functional without any secret.
+SWEEP_TOKEN=

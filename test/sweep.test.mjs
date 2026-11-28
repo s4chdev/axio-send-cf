@@ -104,5 +104,39 @@ const id32 = () => 'ab'.repeat(16);
   check('sweep paginates and removes across pages', b.removed >= 7, `removed=${b.removed}, keys ${before} -> ${env.BUCKET.keys().length}`);
 }
 
+// ---- 7. no SWEEP_TOKEN configured: HTTP endpoint closed, cron still sweeps ----
+{
+  // fresh env with the secret absent, as a one-click deploy would leave it
+  const env2 = { BUCKET: env.BUCKET, MAX_CHUNKS: '128', MAX_FILE_BYTES: '536870912',
+                 MAX_CHUNK_BYTES: '6291474', MAX_TTL_HOURS: '24' };
+  const id = '3'.repeat(32);
+  await worker.fetch(new Request('https://x.test/api/send?op=new',
+    { method: 'POST', body: JSON.stringify({ chunks: 1, size: 10, ttl: 1, hash: id }) }), env2);
+  env2.BUCKET.forceSetKey(`send/${id}/info.json`,
+    JSON.stringify({ id, chunks: 1, size: 10, ttl: 1, created: 1, expires: 2, meta: 0 }));
+
+  // the HTTP endpoint must refuse rather than expose unauthenticated deletion
+  for (const q of ['', '&key=', '&key=' + 'a'.repeat(64)]) {
+    const r = await worker.fetch(new Request(`https://x.test/api/send?op=sweep${q}`), env2);
+    check(`no SWEEP_TOKEN: sweep${q ? ' with a key' : ' with no key'} -> 403`, r.status === 403, 'HTTP ' + r.status);
+  }
+
+  // the cron path must still expire, with no secret at all
+  let waited = null;
+  await worker.scheduled({ cron: '*/15 * * * *' }, env2, { waitUntil: (p) => { waited = p; } });
+  if (waited) await waited;
+  check('no SWEEP_TOKEN: cron sweep still deletes expired uploads',
+    !env2.BUCKET.keys().some(k => k.startsWith(`send/${id}/`)), 'expired keys gone');
+
+  // and a fresh upload survives it
+  const keep = '4'.repeat(32);
+  await worker.fetch(new Request('https://x.test/api/send?op=new',
+    { method: 'POST', body: JSON.stringify({ chunks: 1, size: 10, ttl: 24, hash: keep }) }), env2);
+  await worker.scheduled({ cron: '*/15 * * * *' }, env2, { waitUntil: (p) => { waited = p; } });
+  if (waited) await waited;
+  check('no SWEEP_TOKEN: cron sweep keeps a fresh upload',
+    env2.BUCKET.keys().some(k => k.startsWith(`send/${keep}/`)), 'fresh keys present');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1,5 +1,7 @@
 # axio send (Cloudflare)
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/s4chdev/axio-send-cf)
+
 End-to-end encrypted, self-destructing file transfer, running entirely on Cloudflare:
 one Worker, R2 for ciphertext, static assets for the shell, one Cron Trigger for
 expiry. No server, no PHP, no container, nothing to patch.
@@ -24,23 +26,35 @@ test/mock-r2.mjs         in-memory R2 stand-in used by those tests
 ## Run it locally, no account needed
 
 ```bash
-node test/sweep.test.mjs                       # 14 checks, in-memory R2
+node test/sweep.test.mjs                       # 19 checks, in-memory R2
 npx wrangler@4 dev --local --port 8787         # Miniflare, simulated R2
 ./tests/conformance.sh http://127.0.0.1:8787/api/send        # 22 checks
 BASE=http://127.0.0.1:8787 API_PATH=/api/send node tests/browser-e2e.js   # 12 checks
 ```
 
-Expected: 22/22, 12/12, 14/14. The browser test stages a real file through the input,
+Expected: 22/22, 12/12, 19/19. The browser test stages a real file through the input,
 uploads it, follows the share link, checks the page decrypts the filename, decrypts
 chunk 0 independently from `docs/wire-format.md`, then burns the upload.
 
 ## Deploy
 
+### One click
+
+Hit the button above. Cloudflare clones this repo into your account, provisions the
+R2 bucket from `wrangler.toml`, and deploys. No secrets are required; `SWEEP_TOKEN` is
+optional and only opens the manual sweep endpoint.
+
+Afterwards, open the Worker and **add a rate limiting rule** (see below). That is the
+one step a button cannot do for you.
+
+### By hand
+
 ```bash
 npx wrangler login                        # or export CLOUDFLARE_API_TOKEN=...
 npx wrangler r2 bucket create axio-send
-npx wrangler secret put SWEEP_TOKEN       # paste the output of: openssl rand -hex 32
 npx wrangler deploy
+# optional, only for the manual sweep endpoint:
+# npx wrangler secret put SWEEP_TOKEN     # paste: openssl rand -hex 32
 ```
 
 It lands on your `workers.dev` subdomain. For a real hostname add a route:
@@ -76,8 +90,10 @@ behind the 48-bit choice, and what invalidates it, are in `docs/wire-format.md`.
 
 ## Operating notes
 
-- No disk means no CLI. Sweep is the Cron Trigger every 15 minutes, or
-  `curl "https://<host>/api/send?op=sweep&key=$SWEEP_TOKEN"` on demand.
+- No disk means no CLI. Expiry is the Cron Trigger every 15 minutes and needs no
+  configuration at all. If you set `SWEEP_TOKEN` you also get
+  `curl "https://<host>/api/send?op=sweep&key=$SWEEP_TOKEN"` for on-demand sweeping;
+  leave it unset and that endpoint answers 403 while the cron keeps working.
 - Logs: `npx wrangler tail`. The Worker deliberately logs no ids, sizes or keys.
 - Expiry is enforced two ways: `op=info` deletes and answers 410, and the cron sweeps
   remaining expired objects. A `put` is still allowed on an expired upload so a
