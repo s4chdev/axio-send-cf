@@ -99,9 +99,9 @@ which stream raw octets via `X-Accel-Redirect`.
 
 `GET info?id` -> `{ok, chunks, size, hasMeta, expiresIn}` (410 when expired)
 
-`GET chunk?id&seq` -> ciphertext bytes, via internal `/_axio-send/<id>/<seq>.bin`
+`GET chunk?id&seq` -> ciphertext bytes, streamed from R2 `send/<id>/<seq>.bin`
 
-`GET getmeta?id` -> tag bytes, via internal `/_axio-send/<id>/meta.bin`
+`GET getmeta?id` -> tag bytes, streamed from R2 `send/<id>/meta.bin`
 
 `POST burn?id` -> `{ok:true}`, deletes immediately (404 if id is unknown)
 
