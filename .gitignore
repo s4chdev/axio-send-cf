@@ -1,0 +1,5 @@
+# wrangler dev secrets
+.dev.vars
+# local simulation state
+.wrangler/
+node_modules/

@@ -1,0 +1,33 @@
+name = "axio-send"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# Ciphertext store. Private bucket, no public access, no custom domain.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "axio-send"
+
+# App shell: public/send/index.html and public/send/qrcode.min.js
+# With a binding configured the Worker runs first for every request and decides
+# what to hand to the asset layer.
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+# Expiry sweep. Keeps the same 15-minute cadence as the cron on the box.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+# Server-side limiter. Cloudflare's own rate limiting rule is the real guard
+# (see README); this only stops a single isolate from spinning.
+[vars]
+MAX_CHUNKS = "128"
+MAX_FILE_BYTES = "536870912"
+MAX_CHUNK_BYTES = "6291474"
+MAX_TTL_HOURS = "24"
+
+# secrets (wrangler secret put ...):
+#   SWEEP_TOKEN   64 hex chars, required only for ?op=sweep
