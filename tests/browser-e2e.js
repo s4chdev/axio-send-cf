@@ -4,12 +4,11 @@
 // end: stage a file, upload, follow the share link, let the page decrypt, and
 // independently decrypt chunk 0 straight from the wire-format spec.
 //
-//   node tests/browser-e2e.js                      # against production /api/send
-//   API_PATH=/api/send2 node tests/browser-e2e.js  # against the Go backend
-//   BASE=https://axio.qd.je node tests/browser-e2e.js
+//   node tests/browser-e2e.js          # against npx wrangler dev --local
+//   BASE=https://your-worker.workers.dev node tests/browser-e2e.js
 const { chromium } = require('playwright');
 
-const BASE = process.env.BASE || 'https://axio.qd.je';
+const BASE = process.env.BASE || 'http://127.0.0.1:8787';
 const API_PATH = process.env.API_PATH || '/api/send';
 const PAYLOAD = 'axio-send-browser-test-payload';
 
